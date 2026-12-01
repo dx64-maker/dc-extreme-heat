@@ -8,12 +8,12 @@ persistence (threshold 0.500)
   actual 0      722       14
   actual 1       14       15
 
-logistic_regression (threshold 0.784)
+logistic_regression (threshold 0.174)
               pred 0   pred 1
   actual 0      707       29
   actual 1       10       19
 
-random_forest (threshold 0.793)
+random_forest (threshold 0.264)
               pred 0   pred 1
   actual 0      718       18
   actual 1       14       15

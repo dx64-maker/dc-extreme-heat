@@ -1,0 +1,241 @@
+\documentclass{article}
+
+% "preprint" = non-anonymous version with a "Preprint." footer (the paper has
+% not been accepted to NeurIPS; the course requires the NeurIPS style files).
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{siunitx}
+\sisetup{group-separator={,}}
+\hypersetup{colorlinks=true, linkcolor=blue!50!black, citecolor=blue!50!black, urlcolor=blue!50!black}
+
+\title{Cheap, Interpretable Next-Day Extreme-Heat Prediction for Washington, DC:\\
+Do Simple Machine-Learning Models Beat Persistence?}
+
+\author{%
+  Dun Xie\\
+  Data Science and Analytics (DSAN 5550: Data Science \& Climate Change)\\
+  Georgetown University\\
+  Washington, DC, USA\\
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Hot extremes have become more frequent and intense since 1950, and cities need inexpensive, transparent warnings of dangerous heat. We ask whether two simple machine-learning (ML) models, logistic regression and a random forest, can predict whether \emph{tomorrow} will be an extreme-heat day at Washington Reagan National Airport (DCA) better than two standard forecasting baselines: a seasonal climatology and a persistence rule (``today hot $\Rightarrow$ tomorrow hot''). Using 36 years (1990--2025) of NOAA GHCN-Daily station observations, we define an extreme day as a May--September day whose maximum temperature exceeds the training-period 95th percentile (35.6\,\textdegree{}C / 96.1\,\textdegree{}F) and build leakage-safe lag and rolling-window features. Under a strict chronological split (train 1990--2015, validate 2016--2020, test 2021--2025), the random forest reaches a test average precision (AP) of 0.54 versus 0.29 for persistence and 0.06 for climatology, and after Platt calibration both ML models give the best Brier scores (0.025--0.027). The ML models are the only predictors that anticipate the \emph{onset} of hot spells (5 of 14 onsets, versus 0 for persistence). However, at a single frozen alert threshold their F1 (0.48--0.49) is statistically indistinguishable from persistence (0.52), and the test set contains only 29 events, 17 of them in 2024. The whole pipeline runs in about 7\,s and emits roughly 0.015\,g CO$_2$e per run. We conclude that cheap station-only ML improves risk \emph{ranking} and onset detection but does not yet replace persistence as a binary alert rule.
+\end{abstract}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+The IPCC Sixth Assessment Report finds that hot extremes have become more frequent and more intense across most land regions since the 1950s and that this trend will continue with further warming~\cite{seneviratne2021}. Extreme heat is a major weather-related health hazard, and urban heat-response plans (opening cooling centers, outreach to vulnerable residents, adjusting outdoor work) depend on knowing \emph{a day in advance} that a dangerous day is coming. National weather services issue such warnings from numerical weather prediction (NWP), but there is a practical and scientific interest in how much skill is available from \emph{cheap, local, interpretable} models trained only on a station's own history. Such models are easy to audit, cost almost nothing to run, and give an honest reference point against which more expensive approaches can be judged~\cite{rolnick2022}.
+
+Two simple baselines are standard in forecast verification~\cite{wilks2019}. \emph{Climatology} predicts the long-run frequency of an event for the time of year. \emph{Persistence} predicts that tomorrow will resemble today. Persistence is notoriously hard to beat for temperature at short leads because heat waves last several days, yet by construction it can never predict the \emph{first} day of a hot spell, which is arguably when a warning is most valuable.
+
+This paper asks: \emph{using only recent daily station observations, can logistic regression or a random forest predict next-day extreme heat at Washington Reagan National Airport better than seasonal and persistence baselines, while remaining interpretable and computationally inexpensive?} Our contributions are:
+\begin{enumerate}
+  \item A reproducible, documented pipeline from raw NOAA GHCN-Daily data to evaluation outputs, with a leakage-safe feature design and a strict chronological train/validation/test split (code: \url{https://github.com/dx64-maker/dc-extreme-heat}).
+  \item An evaluation that goes beyond a single score: average precision with weekly-block bootstrap intervals, calibration (Brier score and reliability), year-by-year stability, and a separate analysis of heat-spell \emph{onsets}, where persistence necessarily fails.
+  \item Interpretation of what drives the models (standardized coefficients and permutation importance) and of their characteristic errors.
+  \item Full accounting of the project's computational carbon cost with CodeCarbon~\cite{codecarbon}.
+\end{enumerate}
+The result is mixed and we report it as such: the ML models clearly rank risky days better and catch some onsets, but as fixed yes/no alert rules they only tie persistence on F1.
+
+%=====================================================================
+\section{Related work}
+%=====================================================================
+
+\paragraph{ML for heat extremes.} Jacques-Dumas et al.~\cite{jacquesdumas2022} train convolutional neural networks on 1{,}000 years of climate-model output (surface temperature and 500\,hPa geopotential height fields) and show that long-lasting heat waves can be predicted up to about 15 days before their start. Such approaches need large gridded datasets and substantial compute. Our work sits at the opposite end of the spectrum: a single station, three observed variables, and models that train in seconds. Rolnick et al.~\cite{rolnick2022} survey ML for climate change and highlight climate adaptation and extreme-event forecasting as areas where simple, well-evaluated tools are valuable.
+
+\paragraph{Forecast verification.} Climatology and persistence are the canonical reference forecasts in atmospheric science, and the Brier score~\cite{brier1950} is the standard measure of probabilistic accuracy for binary events~\cite{wilks2019}. For rare events, precision--recall summaries such as average precision are more informative than ROC curves~\cite{saito2015}. Because heat events cluster in time, we use a block bootstrap~\cite{kunsch1989} rather than an i.i.d.\ bootstrap to quantify uncertainty.
+
+\paragraph{Calibration.} Re-weighting classes to handle imbalance improves ranking but distorts predicted probabilities. Platt scaling~\cite{platt1999} and related post-hoc methods restore calibration; Niculescu-Mizil and Caruana~\cite{niculescu2005} show that random forests in particular benefit from it.
+
+\paragraph{Carbon reporting.} Strubell et al.~\cite{strubell2019}, Lacoste et al.~\cite{lacoste2019} and Henderson et al.~\cite{henderson2020} argue that ML papers should report energy use and emissions. We follow that practice with CodeCarbon~\cite{codecarbon}.
+
+%=====================================================================
+\section{Data}
+%=====================================================================
+
+\paragraph{Source.} We use NOAA's Global Historical Climatology Network--Daily (GHCN-Daily)~\cite{menne2012,ghcnd_data}, station \texttt{USW00013743}, Washington Reagan National Airport, Arlington, Virginia (38.847\,\textdegree{}N, 77.035\,\textdegree{}W, 4.1\,m elevation). The station has a continuous record since 1936. We use daily maximum temperature (TMAX), minimum temperature (TMIN) and precipitation (PRCP) for 1 January 1990 to 31 December 2025. The station lies in Virginia, just outside the District, so results describe this station as a case study of the DC area rather than every location in the city.
+
+\paragraph{Refinement.} The raw file is kept unmodified and every cleaning step is logged: (i) duplicate dates are removed (none found); (ii) values with a non-blank GHCN quality flag are set to missing (none in 1990--2025); (iii) values are converted from tenths of \textdegree{}C and tenths of mm; (iv) values outside physical bounds are set to missing (none); (v) the series is re-indexed onto a complete daily calendar of \num{13149} days so that a one-day lag always means ``yesterday''. After cleaning, only one precipitation value is missing. Target values are never imputed. Missing predictors would be replaced by training-period medians together with binary missingness indicators inside the model pipeline.
+
+\paragraph{Target.} A day is \emph{extreme} if it falls in May--September and its TMAX exceeds the 95th percentile of May--September TMAX in the \emph{training} years only, which is 35.6\,\textdegree{}C (96.1\,\textdegree{}F). This is a fixed, local research definition, not an official heat-advisory criterion. Each modeling row is a warm-season target day $T$; the label is $y_T=\mathbb{1}[\text{TMAX}_T > 35.6\,\text{\textdegree{}C}]$. There are \num{5508} target days, of which 217 (3.9\%) are extreme. Figure~\ref{fig:data} shows the strong year-to-year variability.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.92\linewidth]{figures/p_data.png}
+  \caption{Extreme days per warm season at DCA, colored by split. Counts vary from 0 to 18 per year; 17 of the 29 test events occur in 2024.}
+  \label{fig:data}
+\end{figure}
+
+\paragraph{Split.} Observations are split chronologically by the year of the target day: training 1990--2015 (\num{3978} days, 159 events), validation 2016--2020 (765 days, 29 events) and test 2021--2025 (765 days, 29 events). We avoid random splitting because consecutive days are strongly dependent and because future information must not enter model development.
+
+%=====================================================================
+\section{Methods}
+%=====================================================================
+
+\paragraph{Features.} All predictors are available by the evening of day $T{-}1$. They are TMAX, TMIN and PRCP on days $T{-}1$, $T{-}2$, $T{-}3$; trailing seven-day summaries over $T{-}7\ldots T{-}1$ (mean and maximum TMAX, mean TMIN, total PRCP, and the number of extreme days); the day-to-day TMAX change; yesterday's diurnal range (TMAX$-$TMIN); and the seasonal cycle of the target day ($\sin$ and $\cos$ of day-of-year). This gives 18 inputs. All rolling windows are shifted so that they end before the target day.
+
+\paragraph{Baselines.} The \emph{seasonal baseline} predicts the training-period event frequency of the target day's month. The \emph{persistence rule} predicts an extreme day if day $T{-}1$ was extreme; it outputs 0/1.
+
+\paragraph{Models.} We use scikit-learn~\cite{pedregosa2011}. \emph{Logistic regression} provides an interpretable linear reference and is fit on standardized inputs. A \emph{random forest}~\cite{breiman2001} with 300 trees captures nonlinear interactions. Each model is a pipeline whose median imputer and scaler are fit on training data only. Hyperparameters are chosen from deliberately small grids by validation AP: for logistic regression, $C\in\{0.01,0.1,1,10\}$ and class weight $\in\{\text{none},\text{balanced}\}$ (8 fits); for the random forest, maximum depth $\in\{4,8,\text{none}\}$, minimum leaf size $\in\{5,20\}$ and class weight $\in\{\text{none},\text{balanced}\}$ (12 fits). The selected settings are $C{=}0.01$ with balanced weights, and depth 4, leaf size 20 with balanced weights. Class weighting improved validation AP in all six random-forest pairs and in three of four logistic-regression pairs.
+
+\paragraph{Calibration and decision thresholds.} Class weighting inflates predicted probabilities. In our first end-to-end run, both models had \emph{worse} Brier scores than the baselines (Section~\ref{sec:calib}). We therefore apply Platt scaling~\cite{platt1999}, fitting a one-dimensional logistic regression of $y$ on $\operatorname{logit}(\hat p)$ on the validation set. This map is monotone, so it leaves AP unchanged. Each model's decision threshold is then set to maximize validation F1 (0.174 for logistic regression, 0.264 for the random forest, 0.107 for the seasonal baseline). All settings are frozen before the test set is evaluated once.
+
+\paragraph{Metrics.} The primary ranking metric is average precision (AP), reported against the test event rate (0.038, the AP of an uninformative predictor). We also report precision, recall, F1 and confusion counts at the frozen threshold, the Brier score~\cite{brier1950} with a reliability check, per-year scores, and the same metrics on \emph{onset} days, defined as target days whose previous day was not extreme. On these days persistence always predicts ``no''. Uncertainty is quantified with a weekly-block bootstrap~\cite{kunsch1989}: we resample whole calendar weeks with replacement (\num{2000} replicates) and report 95\% percentile intervals, plus the share of replicates in which one model beats another on the same resample.
+
+\paragraph{Interpretability.} We inspect standardized logistic-regression coefficients and validation-set permutation importance (drop in AP when a feature is shuffled) for the random forest, and we examine the recent weather before the strongest hits, misses and false alarms.
+
+%=====================================================================
+\section{Results}
+%=====================================================================
+
+\subsection{Overall skill}
+
+Table~\ref{tab:main} and Figure~\ref{fig:main} summarize test performance. Both ML models rank days far better than climatology: the random forest's AP of 0.54 is 14 times the event rate and almost twice persistence's 0.29. Paired block-bootstrap comparisons confirm the improvement over climatology (the random forest beats it on AP in 100\% of replicates; 95\% interval for the AP difference $[0.20, 0.65]$) and support an improvement over persistence (the random forest beats persistence on AP in 97.8\% of replicates; difference interval $[0.01, 0.44]$; logistic regression 97.1\%, $[-0.005, 0.36]$).
+
+At the frozen alert thresholds, however, the picture changes. Persistence has the highest F1 (0.52), the random forest and logistic regression have 0.48 and 0.49, and the paired F1 differences are centered near zero (random forest minus persistence: $-0.03$, interval $[-0.28, 0.16]$). Logistic regression trades precision for recall (19 of 29 events caught, with 29 false alarms), while the random forest matches persistence's 15 hits with 18 false alarms. On the validation years, where the thresholds were chosen, both ML models had higher F1 than persistence (0.66 and 0.60 versus 0.55). The smaller test-set advantage shows how sensitive a single operating point is when there are only 29 events.
+
+\begin{table}[t]
+  \caption{Test-set performance (2021--2025; 765 days, 29 events, event rate 0.038). Intervals are 95\% weekly-block bootstrap intervals. Thresholds were chosen on validation data and then frozen.}
+  \label{tab:main}
+  \centering
+  \small
+  \begin{tabular}{lccccccc}
+    \toprule
+    Predictor & AP [95\% CI] & Brier & Precision & Recall & F1 [95\% CI] & TP / FP / FN \\
+    \midrule
+    Seasonal baseline   & 0.06 [0.03, 0.13] & 0.036 & 0.08 & 0.45 & 0.14 [0.04, 0.25] & 13 / 142 / 16 \\
+    Persistence rule    & 0.29 [0.09, 0.47] & 0.037 & 0.52 & 0.52 & 0.52 [0.26, 0.68] & 15 / 14 / 14 \\
+    Logistic regression & 0.48 [0.21, 0.69] & 0.027 & 0.40 & 0.66 & 0.49 [0.29, 0.62] & 19 / 29 / 10 \\
+    Random forest       & \textbf{0.54} [0.23, 0.75] & \textbf{0.025} & 0.45 & 0.52 & 0.48 [0.22, 0.66] & 15 / 18 / 14 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{figures/p_main.png}
+    \caption{AP and F1 with 95\% block-bootstrap intervals.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.49\linewidth}
+    \includegraphics[width=\linewidth]{figures/p_pr.png}
+    \caption{Precision--recall curves; persistence is a single point.}
+  \end{subfigure}
+  \caption{Test-set skill. The ML models dominate climatology at every recall level and offer high-precision operating points (for example, random-forest precision 1.0 at recall 0.28) that a 0/1 persistence rule cannot provide.}
+  \label{fig:main}
+\end{figure}
+
+\subsection{Onsets of hot spells}
+
+Of the 29 test events, 14 are onsets (the previous day was not extreme). Persistence catches none of them by construction. Both ML models catch 5 of 14 onsets (Figure~\ref{fig:onset}). The random forest does this with 10 false alarms over 736 non-extreme-yesterday days (precision 0.33) and logistic regression with 15 (precision 0.25). The seasonal baseline also flags 5 onsets, but only by alerting on 141 days (precision 0.04), which would be useless in practice. On onset days the ML models' AP is 0.20--0.30, against an onset event rate of 0.019. Onset detection is where cheap ML adds the clearest value over persistence.
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[t]{0.68\linewidth}
+    \includegraphics[width=\linewidth]{figures/p_onset.png}
+    \caption{Recall on all 29 test events (solid) vs.\ the 14 onset events (hatched).}
+    \label{fig:onset}
+  \end{subfigure}\\[6pt]
+  \begin{subfigure}[t]{0.82\linewidth}
+    \includegraphics[width=\linewidth]{figures/p_brier.png}
+    \caption{Test Brier score (lower is better) before and after Platt scaling.}
+    \label{fig:brier}
+  \end{subfigure}
+  \caption{(a) Only the ML models catch heat-spell onsets with usable precision. (b) Class weighting inflated raw probabilities; calibration on validation data gives the ML models the best Brier scores.}
+\end{figure}
+
+\subsection{Calibration}
+\label{sec:calib}
+
+Before calibration, the class-weighted models had test Brier scores of 0.101 (logistic regression) and 0.077 (random forest), worse than both baselines (0.036--0.037). Their reliability curves lay far below the diagonal; for example, a raw predicted probability of 0.7--0.8 corresponded to an observed frequency of about 0.23. After Platt scaling fit on the validation years, the test Brier scores fell to 0.027 and 0.025, the best of all predictors (Figure~\ref{fig:brier}), and the reliability curves moved close to the diagonal over the range of predicted probabilities (0--0.3). Because the mapping is monotone, AP and the set of alerted days are unchanged.
+
+\subsection{Stability across years}
+
+Skill is uneven across the five test summers. 2024 alone holds 17 events. In that summer the random forest reaches AP 0.83 and F1 0.74 (persistence: AP 0.39, F1 0.59). In 2023 (6 events), all three non-climatological predictors are similar (AP 0.46--0.55). In 2021, 2022 and 2025 there are only 1--3 events, and every predictor scores poorly. The aggregate test results are therefore driven largely by one hot summer, which is reflected in the wide bootstrap intervals.
+
+\subsection{What drives the predictions?}
+
+Both models rely on the same physically sensible signals (Figure~\ref{fig:importance}). For the random forest, shuffling yesterday's maximum temperature reduces validation AP by 0.32, far more than any other feature. Next come yesterday's minimum temperature (0.11), the seven-day peak TMAX (0.09) and seven-day rainfall (0.08). The largest standardized logistic-regression coefficients are yesterday's TMAX ($+0.83$), yesterday's TMIN ($+0.57$), the day-to-day warming ($+0.57$) and yesterday's diurnal range ($+0.54$). Yesterday's rainfall lowers risk ($-0.44$), consistent with wet soils and cloud cover suppressing daytime maxima. Warm nights (high TMIN) signal persistent, humid heat. The lag features are strongly correlated, so these are associations used by the models, not causal effects.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{figures/p_importance.png}
+  \caption{Random-forest permutation importance on the validation set (mean $\pm$ s.d.\ over 10 shuffles). Yesterday's maximum temperature dominates.}
+  \label{fig:importance}
+\end{figure}
+
+\subsection{Characteristic errors}
+
+The highest-confidence hits (for example, 16--17 July 2024) occur in the middle of established heat waves, where the previous three days were already about 36--40\,\textdegree{}C. The clearest misses are abrupt onsets after mild days: on 3 September 2023 the maximum jumped from 29.4\,\textdegree{}C to 36.1\,\textdegree{}C, and on 17 June 2022 from 29.4\,\textdegree{}C to 37.2\,\textdegree{}C. The random forest gave these days probabilities below 0.01. Such jumps are driven by synoptic changes, such as air-mass advection, that are invisible in a single station's recent history. The typical false alarm is the cooler day that ends a heat spell, for example 24 June 2024 (37.2\,\textdegree{}C $\rightarrow$ 32.8\,\textdegree{}C) or 26 July 2025 (36.7\,\textdegree{}C $\rightarrow$ 33.3\,\textdegree{}C, after light rain). In other words, the models inherit some of persistence's lag.
+
+%=====================================================================
+\section{Carbon cost}
+%=====================================================================
+
+We tracked every pipeline stage with CodeCarbon 3.3.2~\cite{codecarbon} in offline mode using the U.S.\ average grid carbon intensity (about 0.37\,kg CO$_2$e/kWh, implied by the logged values). Runs executed in a 4-core Linux virtual machine on an Apple-silicon MacBook Pro. CPU power is estimated by the tracker because no hardware power counters are available. Table~\ref{tab:carbon} lists the latest full run. A complete run takes 6.8\,s and 0.041\,Wh, emitting about 0.015\,g CO$_2$e. Hyperparameter tuning (20 model fits) accounts for 84\% of that energy. Following the proposal, we also count every tracked run, including a development run on a synthetic test file: three tracked runs total 26\,s, 0.13\,Wh and 0.048\,g CO$_2$e. Two earlier development runs on 13 November were not logged (one ran before CodeCarbon was installed, and the log of the other was lost). Given their run times of under 30\,s, they would not change the order of magnitude. Rendering figures, the poster and this paper took a few seconds and was not tracked. These numbers exclude the embodied emissions of the hardware~\cite{henderson2020}. For scale, the project's entire tracked compute is about 1\% of the energy of one smartphone charge. Relative to deep-learning heat-wave forecasting trained on 1{,}000 simulated years~\cite{jacquesdumas2022}, the carbon cost of this approach is negligible.
+
+\begin{table}[t]
+  \caption{Computational cost of the latest full pipeline run and cumulative total of all tracked runs (CodeCarbon, offline mode, U.S.\ grid average).}
+  \label{tab:carbon}
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    Stage & Time (s) & Energy (Wh) & Emissions (g CO$_2$e) \\
+    \midrule
+    Preprocessing (clean, features)       & 0.5 & 0.002 & 0.0006 \\
+    Hyperparameter tuning (20 fits)       & 5.6 & 0.034 & 0.0126 \\
+    Final training + calibration          & 0.6 & 0.004 & 0.0014 \\
+    Batch inference (validation + test)   & 0.1 & 0.001 & 0.0004 \\
+    \midrule
+    Full run                              & 6.8 & 0.041 & 0.015 \\
+    All tracked runs (2 real-data + 1 test) & 26 & 0.13 & 0.048 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Discussion and limitations}
+%=====================================================================
+
+\paragraph{What the evidence supports.} Simple, cheap ML models trained on one station's recent history carry real information about tomorrow's extreme heat beyond climatology and persistence. They rank risky days better (higher AP), provide well-calibrated probabilities once recalibrated, and anticipate some heat-spell onsets that persistence cannot. Their drivers are interpretable and physically plausible.
+
+\paragraph{What it does not support.} As a binary alert rule at one frozen threshold, neither model beats persistence on F1 in the test years, and the confidence intervals overlap heavily. A city that only wants a yes/no flag would gain little from these models over the rule ``alert if today was extreme''. Their value lies in graded probabilities, for example tiered alerts or a high-precision ``very likely'' tier, and in onset days.
+
+\paragraph{Limitations.} (i) \emph{Few events.} Only 29 test events, 17 of them in 2024, make all test estimates noisy. (ii) \emph{One station.} DCA sits on the Potomac waterfront in Virginia, and results may not transfer to other neighborhoods or to the urban heat island. (iii) \emph{Missing physics.} The models see no humidity, heat index, wind, soil moisture or upper-air information, and they ignore the NWP forecasts that operational warnings use. The abrupt-onset misses are exactly the cases where such information matters. (iv) \emph{Non-stationary climate.} The fixed 1990--2015 threshold and the training data come from a cooler climate than the test period. (v) \emph{Retrospective design.} We assume that day $T{-}1$'s observations are available when the forecast is issued; operational use would require checking data latency. (vi) \emph{Threshold sensitivity.} Decision thresholds were tuned on a five-year validation period with 29 events, and validation scores are optimistic because the thresholds and calibration were fit there. (vii) \emph{Definition.} The 95th-percentile TMAX threshold is a research definition, not the National Weather Service's heat-index-based criteria.
+
+%=====================================================================
+\section{Conclusion and future work}
+%=====================================================================
+
+We built a reproducible, low-cost pipeline for next-day extreme-heat prediction at Washington Reagan National Airport and evaluated it honestly against the baselines forecasters actually use. A random forest and logistic regression improve ranking skill (AP 0.54 and 0.48 versus 0.29 for persistence and 0.06 for climatology), give the best-calibrated probabilities after Platt scaling, and are the only predictors that anticipate heat-spell onsets. They do not beat persistence as a single-threshold alert rule. The full project consumed about 0.13\,Wh of tracked compute.
+
+Future work should (1) add humidity and heat-index targets and predictors, (2) include NWP forecasts or reanalysis fields as inputs and compare directly with National Weather Service heat products, (3) extend to multi-day lead times and several DC-area stations, including urban sites, (4) use rolling or detrended thresholds to handle the warming trend, and (5) evaluate tiered, probability-based alert policies, together with their costs and benefits for public-health decision makers, rather than a single binary threshold.
+
+\paragraph{Code and data availability.} All code, the data dictionary, the cleaning log, the evaluation outputs and the carbon logs are available at \url{https://github.com/dx64-maker/dc-extreme-heat}. The raw data are public from NOAA NCEI~\cite{ghcnd_data} and are re-downloaded automatically by the pipeline.
+
+{
+\small
+\bibliographystyle{plain}
+\bibliography{references}
+}
+
+\end{document}

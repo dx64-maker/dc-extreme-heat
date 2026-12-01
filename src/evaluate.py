@@ -11,7 +11,10 @@ Everything is written to outputs/ :
   logreg_coefficients.csv             standardized logistic-regression coefficients
   rf_permutation_importance.csv       validation-set permutation importance (random forest)
   case_examples.csv                   selected hits / misses with the preceding 3 days of weather
-  fig_pr_curve.png, fig_reliability.png, fig_yearly_ap.png, fig_importance.png
+  bootstrap_ci_test.csv               95% weekly-block bootstrap intervals for AP / F1 / Brier and
+                                      paired differences vs. the baselines
+  fig_pr_curve.png, fig_reliability.png, fig_yearly_ap.png, fig_importance.png,
+  fig_data_overview.png               extreme days per year 1990-2025 with the train/val/test split
 
 (The assignment does not require analysing these outputs; they are produced
 so later stages of the project can do so.)
@@ -51,7 +54,49 @@ def metrics_table(df, probs, thresholds) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def write_all(test, val, probs_test, probs_val, thresholds, models, features, tuning_log):
+def bootstrap_ci(test, probs, thresholds, n_boot=2000, seed=config.RANDOM_STATE) -> pd.DataFrame:
+    """Weekly-block bootstrap on the test set.
+
+    Hot days cluster in heat waves, so resampling single days would understate
+    uncertainty. We resample whole calendar weeks (year, ISO week) with
+    replacement and recompute each metric; 95% percentile intervals.
+    Also reports paired differences (model - baseline) on the same resamples.
+    """
+    rng = np.random.default_rng(seed)
+    y = test["y"].to_numpy()
+    week = (test.index.year * 100 + test.index.isocalendar().week.to_numpy()).to_numpy()
+    blocks = [np.flatnonzero(week == w) for w in np.unique(week)]
+    pred = {m: (p >= thresholds[m]).astype(int) for m, p in probs.items()}
+    pairs = [("random_forest", "persistence"), ("logistic_regression", "persistence"),
+             ("random_forest", "seasonal_baseline"), ("logistic_regression", "seasonal_baseline")]
+    rows = {k: [] for k in [(m, s) for m in probs for s in ("AP", "F1", "Brier")] +
+            [(f"{a} - {b}", s) for a, b in pairs for s in ("AP", "F1")]}
+    for _ in range(n_boot):
+        idx = np.concatenate([blocks[i] for i in rng.integers(0, len(blocks), len(blocks))])
+        yb = y[idx]
+        if yb.sum() == 0:
+            continue
+        cur = {}
+        for m, p in probs.items():
+            cur[(m, "AP")] = average_precision_score(yb, p[idx])
+            cur[(m, "F1")] = f1_score(yb, pred[m][idx], zero_division=0)
+            cur[(m, "Brier")] = brier_score_loss(yb, p[idx])
+        for a, b in pairs:
+            for s in ("AP", "F1"):
+                cur[(f"{a} - {b}", s)] = cur[(a, s)] - cur[(b, s)]
+        for k, v in cur.items():
+            rows[k].append(v)
+    out = []
+    for (m, s), v in rows.items():
+        v = np.asarray(v)
+        out.append({"model_or_difference": m, "metric": s, "mean": v.mean(),
+                    "ci_low": np.percentile(v, 2.5), "ci_high": np.percentile(v, 97.5),
+                    "share_above_0": (v > 0).mean() if " - " in m else np.nan, "n_boot": len(v)})
+    return pd.DataFrame(out)
+
+
+def write_all(test, val, probs_test, probs_val, thresholds, models, features, tuning_log,
+              table=None, thr=None, raw_test=None):
     out = config.OUTPUT_DIR
     out.mkdir(parents=True, exist_ok=True)
 
@@ -121,11 +166,36 @@ def write_all(test, val, probs_test, probs_val, thresholds, models, features, tu
     falarm = ce[(ce.y == 0) & (ce.pred_rf == 1)].nlargest(3, "prob_rf").assign(case="false alarm")
     pd.concat([hits, misses, falarm]).to_csv(out / "case_examples.csv")
 
-    _figures(test, probs_test, yearly, coefs, imp)
+    # ---- bootstrap uncertainty (only 29 test events -> intervals matter)
+    ci = bootstrap_ci(test, probs_test, thresholds)
+    ci.to_csv(out / "bootstrap_ci_test.csv", index=False)
+    print("[output] 95% weekly-block bootstrap CIs (test):\n" +
+          ci[ci.metric != "Brier"].round(3).to_string(index=False))
+
+    _figures(test, probs_test, yearly, coefs, imp, raw_test=raw_test)
+    if table is not None:
+        _data_figure(table, thr)
     return mt
 
 
-def _figures(test, probs, yearly, coefs, imp):
+def _data_figure(table, thr):
+    """Extreme (target) days per warm season, coloured by split."""
+    out = config.OUTPUT_DIR
+    per_year = table.groupby("year")["y"].sum()
+    colors = {"train": "#4C72B0", "val": "#DD8452", "test": "#C44E52"}
+    split = table.groupby("year")["split"].first()
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    ax.bar(per_year.index, per_year.values, color=[colors[split[y]] for y in per_year.index])
+    from matplotlib.patches import Patch
+    labels = {"train": "train 1990-2015", "val": "validation 2016-2020", "test": "test 2021-2025"}
+    ax.legend(handles=[Patch(color=c, label=labels[n]) for n, c in colors.items()],
+              fontsize=8, frameon=False)
+    ax.set(xlabel="Year", ylabel="Extreme days (May-Sep)",
+           title=f"Days with TMAX > {thr:.1f} C ({thr * 9 / 5 + 32:.0f} F) at Reagan National (DCA)")
+    fig.tight_layout(); fig.savefig(out / "fig_data_overview.png", dpi=200); plt.close(fig)
+
+
+def _figures(test, probs, yearly, coefs, imp, raw_test=None):
     out = config.OUTPUT_DIR
     y = test["y"].to_numpy()
     prob_models = [m for m in probs if m != "persistence"]
@@ -145,9 +215,14 @@ def _figures(test, probs, yearly, coefs, imp):
     # reliability plot
     fig, ax = plt.subplots(figsize=(5, 5))
     ax.plot([0, 1], [0, 1], ls=":", color="grey")
-    for m in prob_models:
+    for i, m in enumerate(prob_models):
         fr, mp = calibration_curve(y, probs[m], n_bins=8, strategy="quantile")
-        ax.plot(mp, fr, marker="o", label=m)
+        line, = ax.plot(mp, fr, marker="o",
+                        label=f"{m} (Brier={brier_score_loss(y, probs[m]):.3f})")
+        if raw_test is not None and m in raw_test:
+            fr, mp = calibration_curve(y, raw_test[m], n_bins=8, strategy="quantile")
+            ax.plot(mp, fr, marker="x", ls="--", color=line.get_color(), alpha=0.6,
+                    label=f"{m}, before calibration (Brier={brier_score_loss(y, raw_test[m]):.3f})")
     ax.set(xlabel="Predicted probability", ylabel="Observed frequency", title="Reliability (test)")
     ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(out / "fig_reliability.png", dpi=150); plt.close(fig)
 

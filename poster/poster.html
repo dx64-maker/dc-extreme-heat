@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Next-Day Extreme Heat Prediction for Washington, DC - Dun Xie</title>
+<style>
+  @page { size: 36in 24in; margin: 0; }
+  :root {
+    --ink: #191919; --ink2: #4a4a4a; --muted: #6b6b6b;
+    --navy: #0f2a4a; --accent: #c8412b; --blue: #257de0; --orange: #f47230; --aqua: #00a383;
+    --panel: #f5f7fa; --rule: #d9dee5;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 36in; height: 23.98in; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", sans-serif;
+         color: var(--ink); background: #fff; font-size: 27px; line-height: 1.32;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; overflow: hidden; }
+
+  /* ---------- header ---------- */
+  header { flex: none; background: var(--navy); color: #fff; display: flex;
+           align-items: center; padding: 0.32in 0.6in 0.3in; gap: 0.5in; }
+  header .titles { flex: 1; }
+  header h1 { font-size: 80px; line-height: 1.05; font-weight: 800; letter-spacing: -0.5px; }
+  header h1 em { font-style: normal; color: #ffb27a; }
+  header .sub { font-size: 33px; margin-top: 12px; color: #dce6f2; }
+  header .author { font-size: 33px; margin-top: 8px; color: #fff; }
+  header .author b { font-weight: 700; }
+  header .qr { background: #fff; border-radius: 10px; padding: 10px 14px; color: var(--navy);
+               font-size: 22px; display: flex; align-items: center; gap: 14px; width: 5.1in; }
+  header .qr img { width: 2.15in; height: 2.15in; display: block; flex: none; }
+
+  /* ---------- takeaway band ---------- */
+  .band { flex: none; display: flex; gap: 0.35in; padding: 0.28in 0.6in 0.22in; background: #fff4ec;
+          border-bottom: 3px solid #f1d2bf; }
+  .tile { flex: 1; display: flex; align-items: center; gap: 22px; }
+  .tile .big { font-size: 74px; font-weight: 800; color: var(--accent); line-height: 1; white-space: nowrap; }
+  .tile .txt { font-size: 26px; line-height: 1.25; color: var(--ink); }
+  .tile .txt b { color: var(--navy); }
+
+  /* ---------- columns ---------- */
+  main { display: flex; gap: 0.42in; padding: 0.3in 0.6in 0; flex: 1; min-height: 0; }
+  .col { flex: 1; display: flex; flex-direction: column; gap: 0.2in; min-width: 0; }
+  section { }
+  h2 { font-size: 40px; color: var(--navy); border-bottom: 4px solid var(--accent);
+       padding-bottom: 6px; margin-bottom: 12px; font-weight: 800; }
+  h2 .n { color: var(--accent); margin-right: 10px; }
+  h3 { font-size: 29px; color: var(--navy); margin: 10px 0 6px; }
+  p { margin-bottom: 10px; }
+  ul { margin: 2px 0 10px 32px; } li { margin-bottom: 5px; }
+  img.fig { width: 100%; display: block; }
+  .cap { font-size: 21px; color: var(--muted); line-height: 1.25; margin-top: 4px; }
+  .box { background: var(--panel); border-left: 8px solid var(--navy); padding: 14px 20px; border-radius: 4px; }
+  .q { font-size: 30px; font-weight: 700; color: var(--navy); }
+  .small { font-size: 23px; }
+  table { border-collapse: collapse; width: 100%; font-size: 23px; }
+  th, td { padding: 5px 8px; border-bottom: 1px solid var(--rule); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--navy); border-bottom: 3px solid var(--navy); }
+  tr.tot td { font-weight: 800; border-top: 2px solid var(--navy); }
+
+  /* pipeline diagram */
+  .pipe { display: flex; align-items: stretch; gap: 6px; margin: 6px 0 12px; }
+  .stage { flex: 1; border-radius: 8px; padding: 10px 8px; color: #fff; font-size: 20px; line-height: 1.2; text-align: center; }
+  .stage b { display: block; font-size: 23px; margin-bottom: 4px; }
+  .s1 { background: #3b6fb0; } .s2 { background: #2b5a94; } .s3 { background: #1f4a7e; } .s4 { background: #c8412b; } .s5 { background: #8a2c1c; }
+  .arrow { align-self: center; color: var(--navy); font-size: 30px; font-weight: 800; }
+  .mono { font-family: "DejaVu Sans Mono", Menlo, monospace; font-size: 0.86em; }
+
+  footer { position: absolute; bottom: 0.16in; left: 0.6in; right: 0.6in; font-size: 19px; color: var(--muted);
+           display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="titles">
+    <h1>Can simple machine learning predict <em>tomorrow's extreme heat</em> in Washington, DC?</h1>
+    <div class="sub">Next-day extreme-heat classification at Reagan National Airport (DCA), 1990–2025 · logistic regression &amp; random forest vs. seasonal and persistence baselines</div>
+    <div class="author"><b>Dun Xie</b> · DSAN 5550: Data Science &amp; Climate Change · Georgetown University · Fall 2026</div>
+  </div>
+  <div class="qr"><img src="figures/qr_repo.svg" alt="QR code to code repository"><div>Scan for the code, data pipeline, data dictionary &amp; cleaning log<br><br><b>github.com/dx64-maker/<br>dc-extreme-heat</b></div></div>
+</header>
+
+<div class="band">
+  <div class="tile"><div class="big">0.54</div><div class="txt"><b>Average precision of the random forest</b> on 2021–25 vs. <b>0.06</b> for the seasonal baseline and <b>0.29</b> for persistence (event rate 0.038).</div></div>
+  <div class="tile"><div class="big">5 / 14</div><div class="txt"><b>Heat-wave onsets caught</b> by each ML model. Persistence ("today hot → tomorrow hot") catches <b>0 / 14</b> by construction.</div></div>
+  <div class="tile"><div class="big">≈ F1</div><div class="txt">But on overall F1 the ML models (0.48–0.49) only <b>tie</b> persistence (0.52): intervals overlap. A <b>mixed result</b>, reported as such.</div></div>
+  <div class="tile"><div class="big">0.015 g</div><div class="txt"><b>CO₂e per full pipeline run</b> (0.04 Wh, ~7 s on a laptop). Tracked with CodeCarbon.</div></div>
+</div>
+
+<main>
+<!-- ======================= COLUMN 1 ======================= -->
+<div class="col">
+  <section>
+    <h2><span class="n">1</span>Problem &amp; motivation</h2>
+    <p>Hot extremes have become more frequent and intense across most land regions since 1950 [1]. Heat is a leading weather-related health risk, and cities like Washington, DC need <b>cheap, transparent early warnings</b> to open cooling centers and alert vulnerable residents.</p>
+    <div class="box"><div class="q">Research question</div>
+      Using only recent daily station observations, can <b>logistic regression</b> or a <b>random forest</b> predict whether <b>tomorrow</b> will be an extreme-heat day better than simple <b>seasonal</b> and <b>persistence</b> baselines, while staying interpretable and computationally cheap?</div>
+    <p class="small" style="margin-top:10px"><b>Related work:</b> deep networks trained on climate-model fields can forecast long heat waves weeks ahead [3], but need large data and compute. This project asks how far <b>cheap, station-only</b> models go.</p>
+    <p class="small"><b>Scope:</b> an adaptation study of heat preparedness. It does not attribute events to climate change or project future climates.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Data</h2>
+    <ul>
+      <li><b>Source:</b> NOAA NCEI GHCN-Daily [2], station <span class="mono">USW00013743</span>, Washington Reagan National Airport (Arlington, VA).</li>
+      <li><b>Variables:</b> daily max temp (TMAX), min temp (TMIN), precipitation (PRCP); 1990-01-01 to 2025-12-31.</li>
+      <li><b>Refinement:</b> duplicate dates removed; values failing NOAA QC flags → missing; tenths °C/mm → °C/mm; complete daily calendar so lags are true calendar days. Coverage was essentially complete (1 missing PRCP day).</li>
+      <li><b>Target:</b> a May–Sep day with TMAX above the <b>95th percentile</b> of training-period May–Sep TMAX = <b>35.6 °C (96.1 °F)</b>. Missing targets are never imputed.</li>
+      <li><b>Unit of analysis:</b> 5,508 warm-season target days; 217 extreme (3.9%).</li>
+    </ul>
+    <img class="fig" src="figures/p_data.png" alt="Extreme days per year">
+    <div class="cap">Extreme days per warm season. Note the large year-to-year swings; <b>17 of the 29 test events fall in 2024</b>.</div>
+  </section>
+</div>
+
+<!-- ======================= COLUMN 2 ======================= -->
+<div class="col">
+  <section>
+    <h2><span class="n">3</span>Methods</h2>
+    <div class="pipe">
+      <div class="stage s1"><b>Download</b>raw NOAA CSV (kept unmodified)</div><div class="arrow">›</div>
+      <div class="stage s2"><b>Clean</b>QC flags, units, full calendar</div><div class="arrow">›</div>
+      <div class="stage s3"><b>Features</b>lags &amp; 7-day windows ending at T-1</div><div class="arrow">›</div>
+      <div class="stage s4"><b>Models</b>tune on val, calibrate, freeze</div><div class="arrow">›</div>
+      <div class="stage s5"><b>Evaluate</b>test once + CodeCarbon</div>
+    </div>
+    <h3>Features (known by the evening of day T-1)</h3>
+    <p class="small">TMAX/TMIN/PRCP on days T-1, T-2, T-3; 7-day mean/max TMAX, mean TMIN, rain total; day-to-day TMAX change; day–night range; # extreme days in past week; seasonal cycle (sin/cos of day of year). Missing predictors: training-median imputation + missingness indicators inside the pipeline.</p>
+    <h3>Predictors compared</h3>
+    <ul class="small">
+      <li><b>Seasonal baseline:</b> training event frequency for the target month.</li>
+      <li><b>Persistence rule:</b> extreme tomorrow if extreme today.</li>
+      <li><b>Logistic regression</b> (standardized inputs) and <b>random forest</b> (300 trees), scikit-learn [4].</li>
+    </ul>
+    <h3>Leakage-safe protocol</h3>
+    <ul class="small">
+      <li><b>Chronological split</b> by target year: train 1990–2015 · validation 2016–20 · test 2021–25. No random splitting (weather is autocorrelated).</li>
+      <li>Threshold, medians and scaler learned on <b>training data only</b>.</li>
+      <li>Small grids (8 LR, 12 RF settings) and class weighting chosen by <b>validation AP</b>.</li>
+      <li><b>Platt scaling</b> [5] fit on validation to repair the probabilities that class weighting inflates.</li>
+      <li>Decision threshold = best <b>validation F1</b>, then frozen. Test set touched once.</li>
+    </ul>
+    <h3>Metrics</h3>
+    <p class="small">Average precision (AP, primary ranking metric), precision / recall / F1, confusion matrices, Brier score + reliability, results on <b>onset days</b> (day before not extreme), per-year scores, and <b>95% weekly-block bootstrap</b> intervals (2,000 resamples of whole weeks, since heat waves cluster).</p>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>What drives the predictions?</h2>
+    <img class="fig" src="figures/p_importance.png" alt="Permutation importance">
+    <div class="cap">Random-forest permutation importance (validation). Logistic regression agrees: largest standardized coefficients are yesterday's max (+0.83) and min (+0.57) temperature, the day-to-day warming (+0.57) and the day–night range (+0.54); recent rain lowers risk (−0.44). Lag features are correlated, so these are associations, not causes.</div>
+  </section>
+</div>
+
+<!-- ======================= COLUMN 3 ======================= -->
+<div class="col">
+  <section>
+    <h2><span class="n">5</span>Results (test set 2021–2025)</h2>
+    <img class="fig" src="figures/p_main.png" alt="AP and F1 with intervals">
+    <div class="cap">765 test days, 29 extreme (rate 0.038 = AP of a random guess). Bars: 95% weekly-block bootstrap intervals. Paired bootstrap: RF beats persistence on AP in 98% of resamples and the seasonal baseline in 100%; F1 differences vs. persistence straddle 0.</div>
+    <img class="fig" src="figures/p_pr.png" alt="Precision-recall curves" style="margin-top:10px">
+    <div class="cap">Precision–recall curves. The ML models dominate the seasonal baseline everywhere and offer high-precision operating points (e.g. RF precision 1.0 at recall 0.28) that the 0/1 persistence rule cannot.</div>
+  </section>
+  <section>
+    <h3 style="margin-top:0">Where ML adds value: heat-wave onsets</h3>
+    <img class="fig" src="figures/p_onset.png" alt="Recall on all events vs onset events">
+    <div class="cap">Persistence can never predict the first hot day of a spell. Both ML models catch 5 of 14 onsets (RF: 10 false alarms on those days; the seasonal baseline also gets 5/14 but with 136 false alarms).</div>
+  </section>
+
+</div>
+
+<!-- ======================= COLUMN 4 ======================= -->
+<div class="col">
+  <section>
+    <h2><span class="n">6</span>Calibrated probabilities</h2>
+    <img class="fig" src="figures/p_brier.png" alt="Brier scores">
+    <div class="cap">Class weighting helps ranking but inflated raw probabilities (Brier 0.08–0.10, worse than the baselines). Platt scaling on validation fixed this without changing rankings: calibrated models have the <b>best Brier scores</b> (0.025, 0.027).</div>
+  </section>
+
+  <section>
+    <h2><span class="n">7</span>Discussion, limitations &amp; future work</h2>
+    <ul class="small">
+      <li><b>Mixed but useful:</b> ML clearly ranks risky days better than the seasonal and persistence baselines and is the only approach that catches onsets. At one fixed alert threshold it only ties persistence on F1.</li>
+      <li><b>Errors:</b> missed events come after mild days (e.g. 2023-09-03: 29 °C → 36 °C); false alarms are the cooler day ending a heat spell.</li>
+      <li><b>Limitations:</b> few events (29 in test, 17 in 2024 alone), so intervals are wide; one station in Virginia; no humidity or forecast inputs; a fixed 1990–2015 threshold under a warming climate; retrospective (ignores data latency).</li>
+      <li><b>Future work:</b> add humidity/heat index and NWP forecast or reanalysis predictors; multi-day lead times; more DC-area stations; compare against NWS heat products; rolling or detrended thresholds.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">8</span>Carbon cost</h2>
+    <table>
+      <tr><th>Stage (latest run)</th><th>Time (s)</th><th>Energy (Wh)</th><th>g CO₂e</th></tr>
+      <tr><td>Preprocessing</td><td>0.5</td><td>0.002</td><td>0.0006</td></tr>
+      <tr><td>Model tuning (20 fits)</td><td>5.6</td><td>0.034</td><td>0.0126</td></tr>
+      <tr><td>Final training</td><td>0.6</td><td>0.004</td><td>0.0014</td></tr>
+      <tr><td>Batch inference</td><td>0.1</td><td>0.001</td><td>0.0004</td></tr>
+      <tr class="tot"><td>Full run</td><td>6.8</td><td>0.041</td><td>0.015</td></tr>
+      <tr class="tot"><td>All tracked runs (2 real-data + 1 test)</td><td>26</td><td>0.13</td><td>0.048</td></tr>
+    </table>
+    <p class="cap" style="margin-top:6px">CodeCarbon [6], offline mode, US-average grid intensity, in a 4-core Linux VM on an Apple-silicon MacBook Pro; CPU power estimated (no direct metering). Tuning is 84% of energy. Excludes embodied hardware emissions. The whole project's compute is ~1/100 of one phone charge.</p>
+  </section>
+  <section>
+    <h2 style="font-size:30px;border-bottom-width:3px">References</h2>
+    <ol class="cap" style="margin-left:26px; line-height:1.22">
+      <li>Seneviratne, S.I. et al. 2021. Weather and climate extreme events in a changing climate. <i>IPCC AR6 WGI</i>, Ch. 11.</li>
+      <li>Menne, M.J. et al. 2012. An overview of the Global Historical Climatology Network-Daily database. <i>J. Atmos. Oceanic Technol.</i> 29:897–910.</li>
+      <li>Jacques-Dumas, V. et al. 2022. Deep learning-based extreme heatwave forecast. <i>Front. Clim.</i> 4:789641.</li>
+      <li>Pedregosa, F. et al. 2011. Scikit-learn: Machine learning in Python. <i>JMLR</i> 12:2825–2830.</li>
+      <li>Platt, J. 1999. Probabilistic outputs for support vector machines. <i>Advances in Large Margin Classifiers</i>, MIT Press.</li>
+      <li>CodeCarbon. https://docs.codecarbon.io</li>
+    </ol>
+  </section>
+
+
+</div>
+</main>
+
+
+</body>
+</html>

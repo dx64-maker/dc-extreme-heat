@@ -24,9 +24,9 @@
     }
   },
   "decision_thresholds": {
-    "logistic_regression": 0.7837,
-    "random_forest": 0.7932,
+    "persistence": 0.5,
     "seasonal_baseline": 0.1067,
-    "persistence": 0.5
+    "logistic_regression": 0.1738,
+    "random_forest": 0.2638
   }
 }

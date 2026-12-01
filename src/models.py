@@ -75,6 +75,30 @@ GRIDS = {
 }
 
 
+class PlattCalibrator:
+    """
+    Post-hoc probability calibration (Platt / logistic scaling).
+
+    Class weighting helps the models rank rare events but inflates their raw
+    probabilities (Brier score worse than the baselines in the first run).
+    We fit a 1-D logistic regression  y ~ logit(p_raw)  on the VALIDATION set
+    and apply it to test predictions. This is monotone, so it does not change
+    ranking metrics (AP); it only makes the probabilities honest.
+    """
+
+    def fit(self, p_raw, y):
+        self.lr = LogisticRegression(C=1e6, max_iter=1000).fit(self._logit(p_raw), y)
+        return self
+
+    def transform(self, p_raw):
+        return self.lr.predict_proba(self._logit(p_raw))[:, 1]
+
+    @staticmethod
+    def _logit(p):
+        p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
+        return np.log(p / (1 - p)).reshape(-1, 1)
+
+
 def best_f1_threshold(y_true, prob) -> float:
     p, r, t = precision_recall_curve(y_true, prob)
     f1 = 2 * p * r / np.clip(p + r, 1e-12, None)
@@ -95,5 +119,5 @@ def tune_and_fit(name, X_tr, y_tr, X_va, y_va):
             best = (model, params, ap)
     model, params, ap = best
     thr = best_f1_threshold(y_va, model.predict_proba(X_va)[:, 1])
-    print(f"[method] {name}: best params {params}  val AP={ap:.3f}  F1-threshold={thr:.3f}")
+    print(f"[method] {name}: best params {params}  val AP={ap:.3f}")
     return model, params, thr, pd.DataFrame(log)

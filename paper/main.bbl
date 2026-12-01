@@ -1,0 +1,120 @@
+\begin{thebibliography}{10}
+
+\bibitem{breiman2001}
+Leo Breiman.
+\newblock Random forests.
+\newblock {\em Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem{brier1950}
+Glenn~W. Brier.
+\newblock Verification of forecasts expressed in terms of probability.
+\newblock {\em Monthly Weather Review}, 78(1):1--3, 1950.
+
+\bibitem{codecarbon}
+{CodeCarbon contributors}.
+\newblock {CodeCarbon}: Track and reduce {CO$_2$} emissions from your
+  computing.
+\newblock \url{https://github.com/mlco2/codecarbon}; documentation at
+  \url{https://docs.codecarbon.io}, 2026.
+\newblock Version 3.3.2 used in this work.
+
+\bibitem{henderson2020}
+Peter Henderson, Jieru Hu, Joshua Romoff, Emma Brunskill, Dan Jurafsky, and
+  Joelle Pineau.
+\newblock Towards the systematic reporting of the energy and carbon footprints
+  of machine learning.
+\newblock {\em Journal of Machine Learning Research}, 21(248):1--43, 2020.
+
+\bibitem{jacquesdumas2022}
+Val{\'e}rian Jacques-Dumas, Francesco Ragone, Pierre Borgnat, Patrice Abry, and
+  Freddy Bouchet.
+\newblock Deep learning-based extreme heatwave forecast.
+\newblock {\em Frontiers in Climate}, 4:789641, 2022.
+
+\bibitem{kunsch1989}
+Hans~R. K{\"u}nsch.
+\newblock The jackknife and the bootstrap for general stationary observations.
+\newblock {\em The Annals of Statistics}, 17(3):1217--1241, 1989.
+
+\bibitem{lacoste2019}
+Alexandre Lacoste, Alexandra Luccioni, Victor Schmidt, and Thomas Dandres.
+\newblock Quantifying the carbon emissions of machine learning.
+\newblock {\em arXiv preprint arXiv:1910.09700}, 2019.
+
+\bibitem{ghcnd_data}
+Matthew~J. Menne, Imke Durre, Bryant Korzeniewski, Shelley McNeill, Kristy
+  Thomas, Xungang Yin, Steven Anthony, Ron Ray, Russell~S. Vose, Byron~E.
+  Gleason, and Tamara~G. Houston.
+\newblock {Global Historical Climatology Network - Daily (GHCN-Daily), Version
+  3}. station usw00013743.
+\newblock NOAA National Centers for Environmental Information, 2012.
+\newblock Accessed 13 November 2026.
+
+\bibitem{menne2012}
+Matthew~J. Menne, Imke Durre, Russell~S. Vose, Byron~E. Gleason, and Tamara~G.
+  Houston.
+\newblock An overview of the {Global Historical Climatology Network-Daily}
+  database.
+\newblock {\em Journal of Atmospheric and Oceanic Technology}, 29(7):897--910,
+  2012.
+
+\bibitem{niculescu2005}
+Alexandru Niculescu-Mizil and Rich Caruana.
+\newblock Predicting good probabilities with supervised learning.
+\newblock In {\em Proceedings of the 22nd International Conference on Machine
+  Learning (ICML)}, pages 625--632, 2005.
+
+\bibitem{pedregosa2011}
+Fabian Pedregosa, Ga{\"e}l Varoquaux, Alexandre Gramfort, Vincent Michel,
+  Bertrand Thirion, Olivier Grisel, Mathieu Blondel, Peter Prettenhofer, Ron
+  Weiss, Vincent Dubourg, Jake Vanderplas, Alexandre Passos, David Cournapeau,
+  Matthieu Brucher, Matthieu Perrot, and {\'E}douard Duchesnay.
+\newblock Scikit-learn: Machine learning in {P}ython.
+\newblock {\em Journal of Machine Learning Research}, 12:2825--2830, 2011.
+
+\bibitem{platt1999}
+John~C. Platt.
+\newblock Probabilistic outputs for support vector machines and comparisons to
+  regularized likelihood methods.
+\newblock In {\em Advances in Large Margin Classifiers}, pages 61--74. MIT
+  Press, 1999.
+
+\bibitem{rolnick2022}
+David Rolnick, Priya~L. Donti, Lynn~H. Kaack, Kelly Kochanski, Alexandre
+  Lacoste, Kris Sankaran, Andrew~Slavin Ross, Nikola Milojevic-Dupont, Natasha
+  Jaques, Anna Waldman-Brown, Alexandra~Sasha Luccioni, Tegan Maharaj, Evan~D.
+  Sherwin, S.~Karthik Mukkavilli, Konrad~P. Kording, Carla~P. Gomes, Andrew~Y.
+  Ng, Demis Hassabis, John~C. Platt, Felix Creutzig, Jennifer Chayes, and
+  Yoshua Bengio.
+\newblock Tackling climate change with machine learning.
+\newblock {\em ACM Computing Surveys}, 55(2):1--96, 2022.
+
+\bibitem{saito2015}
+Takaya Saito and Marc Rehmsmeier.
+\newblock The precision-recall plot is more informative than the {ROC} plot
+  when evaluating binary classifiers on imbalanced datasets.
+\newblock {\em PLoS ONE}, 10(3):e0118432, 2015.
+
+\bibitem{seneviratne2021}
+Sonia~I. Seneviratne, Xuebin Zhang, M.~Adnan, W.~Badi, C.~Dereczynski,
+  A.~Di~Luca, S.~Ghosh, I.~Iskandar, J.~Kossin, S.~Lewis, F.~Otto, I.~Pinto,
+  M.~Satoh, S.~M. Vicente-Serrano, M.~Wehner, and B.~Zhou.
+\newblock Weather and climate extreme events in a changing climate.
+\newblock In {\em Climate Change 2021: The Physical Science Basis. Contribution
+  of Working Group {I} to the Sixth Assessment Report of the Intergovernmental
+  Panel on Climate Change}, pages 1513--1766. Cambridge University Press, 2021.
+\newblock Chapter 11.
+  \url{https://www.ipcc.ch/report/ar6/wg1/chapter/chapter-11/}.
+
+\bibitem{strubell2019}
+Emma Strubell, Ananya Ganesh, and Andrew McCallum.
+\newblock Energy and policy considerations for deep learning in {NLP}.
+\newblock In {\em Proceedings of the 57th Annual Meeting of the Association for
+  Computational Linguistics}, pages 3645--3650, 2019.
+
+\bibitem{wilks2019}
+Daniel~S. Wilks.
+\newblock {\em Statistical Methods in the Atmospheric Sciences}.
+\newblock Elsevier, 4th edition, 2019.
+
+\end{thebibliography}
